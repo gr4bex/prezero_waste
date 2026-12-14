@@ -1,0 +1,5 @@
+@keyframes pulse {
+  0% { box-shadow: 0 0 4px #39e75f, inset 0 0 8px #39e75f33; }
+  50% { box-shadow: 0 0 22px #39e75f, inset 0 0 12px #39e75f55; }
+  100% { box-shadow: 0 0 4px #39e75f, inset 0 0 8px #39e75f33; }
+}

@@ -1,0 +1,18 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PreZero Waste",
+        "description": "Podaj bezpośredni adres pliku DOCX.",
+        "data": {
+          "url": "URL pliku DOCX",
+          "region": "Numer rejonu",
+          "scan_interval": "Odświeżanie (godziny)"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Adres musi zaczynać się od http:// lub https://"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "domain": "prezero_waste",
+  "name": "PreZero Waste",
+  "version": "0.1.0",
+  "documentation": "https://github.com/gr4bex/prezero_waste",
+  "issue_tracker": "https://github.com/gr4bex/prezero_waste/issues",
+  "codeowners": [
+    "@gr4bex"
+  ],
+  "config_flow": true,
+  "iot_class": "cloud_polling",
+  "requirements": [
+    "python-docx>=1.1.2"
+  ]
+}
