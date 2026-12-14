@@ -29,6 +29,28 @@ card:
               font-size:11px;
               font-weight:600;">Aktywny</span>`;
           ]]]
+        refresh:
+          card:
+            type: custom:button-card
+            icon: mdi:refresh
+            show_name: false
+            show_state: false
+            tap_action:
+              action: call-service
+              service: button.press
+              target:
+                entity_id: button.prezero_waste_refresh
+            styles:
+              card:
+                - background: transparent
+                - box-shadow: none
+                - border: none
+                - width: 38px
+                - height: 34px
+                - padding: 0
+              icon:
+                - color: var(--secondary-text-color)
+                - width: 18px
       styles:
         card:
           - background: transparent
@@ -36,8 +58,8 @@ card:
           - border: none
           - padding: 2px 0 16px
         grid:
-          - grid-template-areas: '"n status" "l l"'
-          - grid-template-columns: 1fr auto
+          - grid-template-areas: '"n status refresh" "l l l"'
+          - grid-template-columns: 1fr auto 38px
           - grid-template-rows: min-content min-content
         name:
           - justify-self: start
@@ -51,6 +73,9 @@ card:
           - padding-top: 10px
         custom_fields:
           status:
+            - justify-self: end
+            - align-self: start
+          refresh:
             - justify-self: end
             - align-self: start
       tap_action:
@@ -225,32 +250,3 @@ card:
       tap_action:
         action: more-info
       entity: sensor.prezero_waste_upcoming
-
-    - type: custom:button-card
-      name: Odśwież harmonogram
-      icon: mdi:refresh
-      show_state: false
-      styles:
-        card:
-          - height: 50px
-          - border-radius: 28px
-          - border: none
-          - box-shadow: none
-          - background: "#00a653"
-          - color: white
-          - padding: 8px 16px
-        grid:
-          - grid-template-areas: '"i n"'
-          - grid-template-columns: 24px 1fr
-        icon:
-          - color: white
-          - width: 16px
-        name:
-          - color: white
-          - font-size: 14px
-          - font-weight: 700
-      tap_action:
-        action: call-service
-        service: button.press
-        target:
-          entity_id: button.prezero_waste_refresh

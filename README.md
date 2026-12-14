@@ -24,8 +24,6 @@ Przykładowy widok znajduje się w `dashboard/prezero_waste.yaml`. Wymaga:
 - Mushroom
 - card-mod
 
-**Browser Mod nie jest używany ani wymagany.** Kosze są klikalnymi kartami Lovelace; harmonogramy frakcji są widoczne bezpośrednio w sekcji „Kolejne odbiory”.
-
 ## Ważne o pliku DOCX
 Układy harmonogramów DOCX potrafią się zmieniać (scalone komórki, puste komórki, kilka tabel). Parser próbuje wykrywać tabelę miesiącami i rejonami, a w razie niejednoznaczności zachowuje ostatni poprawny harmonogram. Repozytorium zawiera parser ogólny; przed publikacją produkcyjną należy porównać wynik z aktualnym plikiem dostawcy.
 
