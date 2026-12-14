@@ -3,21 +3,61 @@ card_mod:
   style: |
     ha-card {
       border: 1px solid var(--divider-color);
-      border-radius: 22px;
-      padding: 12px;
+      border-radius: 18px;
+      padding: 8px;
       background: var(--ha-card-background, var(--card-background-color));
       box-shadow: none;
+
+      {% if
+        state_attr('sensor.odpady_zmieszane', 'is_today') == true or
+        state_attr('sensor.metale_i_tworzywa', 'is_today') == true or
+        state_attr('sensor.papier', 'is_today') == true or
+        state_attr('sensor.bio', 'is_today') == true or
+        state_attr('sensor.szklo', 'is_today') == true or
+        state_attr('sensor.popiol', 'is_today') == true or
+        state_attr('sensor.gabaryty', 'is_today') == true
+      %}
+      border: 2px solid #4caf50 !important;
+      animation: waste_pulse 2s ease-in-out infinite;
+      {% endif %}
+    }
+
+    @keyframes waste_pulse {
+      0%, 100% {
+        filter: brightness(1);
+        box-shadow: 0 0 4px rgba(76, 175, 80, 0.25);
+      }
+      50% {
+        filter: brightness(1.12);
+        box-shadow: 0 0 20px rgba(76, 175, 80, 0.85);
+      }
     }
 card:
   type: vertical-stack
   cards:
     - type: custom:button-card
-      name: Odpady – Tarczyn
-      label: Rejon 3 · Harmonogram odbioru
-      show_label: true
       show_icon: false
+      show_name: false
       show_state: false
       custom_fields:
+        heading: |
+          [[[
+            const ids = [
+              'sensor.odpady_zmieszane',
+              'sensor.metale_i_tworzywa',
+              'sensor.papier',
+              'sensor.bio',
+              'sensor.szklo',
+              'sensor.popiol',
+              'sensor.gabaryty'
+            ];
+            const today = ids.some(id =>
+              String(states[id]?.attributes?.is_today) === 'true'
+            );
+            return `<span style="font-size:16px;font-weight:600;color:var(--primary-text-color)">
+              ${today ? 'Dziś odbieramy' : 'Najbliższy odbiór'}
+            </span>`;
+          ]]]
         status: |
           [[[
             return `<span style="
@@ -35,218 +75,433 @@ card:
             icon: mdi:refresh
             show_name: false
             show_state: false
+            styles:
+              card:
+                - background: transparent
+                - box-shadow: none
+                - border: none
+                - width: 34px
+                - height: 30px
+                - padding: 0
+              icon:
+                - color: var(--secondary-text-color)
+                - width: 17px
             tap_action:
               action: call-service
               service: button.press
               target:
-                entity_id: button.prezero_waste_refresh
-            styles:
-              card:
-                - background: transparent
-                - box-shadow: none
-                - border: none
-                - width: 38px
-                - height: 34px
-                - padding: 0
-              icon:
-                - color: var(--secondary-text-color)
-                - width: 18px
+                entity_id: button.odswiez_harmonogram
       styles:
         card:
           - background: transparent
           - box-shadow: none
           - border: none
-          - padding: 2px 0 16px
+          - padding: 0 0 6px
         grid:
-          - grid-template-areas: '"n status refresh" "l l l"'
-          - grid-template-columns: 1fr auto 38px
-          - grid-template-rows: min-content min-content
-        name:
-          - justify-self: start
-          - font-size: 16px
-          - font-weight: 500
-          - color: var(--primary-text-color)
-        label:
-          - justify-self: start
-          - font-size: 12px
-          - color: var(--secondary-text-color)
-          - padding-top: 10px
+          - grid-template-areas: '"heading status refresh"'
+          - grid-template-columns: 1fr auto 34px
+          - align-items: center
         custom_fields:
+          heading:
+            - justify-self: start
           status:
             - justify-self: end
-            - align-self: start
           refresh:
             - justify-self: end
-            - align-self: start
       tap_action:
         action: none
-
-    - type: custom:mod-card
-      card_mod:
-        style: |
-          ha-card {
-            border: 0;
-            border-top: 1px solid var(--divider-color);
-            border-radius: 0;
-            box-shadow: none;
-            background: transparent;
-            margin: 0 0 14px;
-          }
+    - type: conditional
+      conditions:
+        - condition: not
+          conditions:
+            - condition: or
+              conditions:
+                - condition: state
+                  entity: sensor.odpady_zmieszane
+                  attribute: is_today
+                  state: 'true'
+                - condition: state
+                  entity: sensor.metale_i_tworzywa
+                  attribute: is_today
+                  state: 'true'
+                - condition: state
+                  entity: sensor.papier
+                  attribute: is_today
+                  state: 'true'
+                - condition: state
+                  entity: sensor.bio
+                  attribute: is_today
+                  state: 'true'
+                - condition: state
+                  entity: sensor.szklo
+                  attribute: is_today
+                  state: 'true'
+                - condition: state
+                  entity: sensor.popiol
+                  attribute: is_today
+                  state: 'true'
+                - condition: state
+                  entity: sensor.gabaryty
+                  attribute: is_today
+                  state: 'true'
       card:
-        type: vertical-stack
-        cards:
-          - type: custom:button-card
-            name: Najbliższy odbiór
-            show_icon: false
-            show_state: false
-            styles:
-              card:
-                - background: transparent
-                - box-shadow: none
-                - border: none
-                - padding: 10px 0 0
-              name:
-                - justify-self: start
-                - font-size: 16px
-                - font-weight: 600
-                - color: var(--primary-text-color)
-            tap_action:
-              action: none
-          - type: custom:button-card
-            entity: sensor.prezero_waste_next_pickup
-            show_name: false
-            show_icon: false
-            show_state: true
-            state_display: >
-              [[[
-                const s = entity?.state;
-                if (!s || ['unknown','unavailable','Brak przyszłych terminów'].includes(s)) return 'Brak danych';
-                const d = new Date(s + 'T12:00:00');
-                return d.toLocaleDateString('pl-PL', {day:'numeric', month:'long'});
-              ]]]
-            styles:
-              card:
-                - background: transparent
-                - box-shadow: none
-                - border: none
-                - padding: 8px 0 12px
-              state:
-                - justify-self: start
-                - font-size: 24px
-                - line-height: 1.2
-                - font-weight: 700
-                - color: "#087b36"
-            tap_action:
-              action: more-info
-
-    - type: grid
-      columns: 3
-      square: false
-      cards:
-        - type: custom:button-card
-          entity: sensor.prezero_waste_mixed
-          name: Zmieszane
-          icon: mdi:trash-can-outline
-          show_state: false
-          styles: &bin
-            card:
-              - height: 60px
-              - border-radius: 13px
-              - padding: 8px 4px
-              - box-shadow: none
-              - border: none
-            grid:
-              - grid-template-areas: '"i" "n"'
-              - grid-template-rows: 27px min-content
-              - grid-template-columns: 1fr
-            icon:
-              - width: 23px
-              - color: white
-            name:
-              - color: white
-              - font-size: 11px
-              - font-weight: 600
-          state:
-            - operator: template
-              value: '[[[ return entity?.attributes?.is_today === true; ]]]'
-              styles:
-                card:
-                  - outline: 3px solid "#00b85a"
-                  - animation: pulse 1.4s infinite
-            - operator: template
-              value: '[[[ return entity?.attributes?.is_tomorrow === true; ]]]'
-              styles:
-                card:
-                  - outline: 3px solid "#ff9d32"
-          card_mod:
-            style: |
-              @keyframes pulse {
-                0%, 100% { box-shadow: 0 0 4px 2px #00b85a; }
-                50% { box-shadow: 0 0 14px 4px #00b85a; }
-              }
-          tap_action:
-            action: more-info
-
-        - type: custom:button-card
-          entity: sensor.prezero_waste_plastic
-          name: Plastik
-          icon: mdi:recycle
-          show_state: false
-          styles:
-            <<: *bin
-            card:
-              - height: 60px
-              - border-radius: 13px
-              - padding: 8px 4px
-              - box-shadow: none
-              - border: none
-              - background: "#f5bd00"
-          tap_action:
-            action: more-info
-
-        - type: custom:button-card
-          entity: sensor.prezero_waste_paper
-          name: Papier
-          icon: mdi:newspaper-variant-outline
-          show_state: false
-          styles:
-            <<: *bin
-            card:
-              - height: 60px
-              - border-radius: 13px
-              - padding: 8px 4px
-              - box-shadow: none
-              - border: none
-              - background: "#1976d2"
-          tap_action:
-            action: more-info
-
-    - type: custom:button-card
-      name: Kolejny odbiór
-      show_icon: false
-      show_state: false
-      custom_fields:
-        schedule: |
+        type: custom:button-card
+        entity: sensor.najblizszy_odbior
+        show_icon: false
+        show_name: false
+        show_state: true
+        state_display: |
           [[[
-            return `<span style="font-size:11px;color:var(--secondary-text-color)">Sprawdź harmonogram →</span>`;
+            const s = entity?.state;
+            if (!s || ['unknown','unavailable','Brak przyszłych terminów'].includes(s)) return 'Brak danych';
+            const d = new Date(s + 'T12:00:00');
+            return d.toLocaleDateString('pl-PL', {
+              day: 'numeric',
+              month: 'long'
+            });
           ]]]
-      styles:
-        card:
-          - background: transparent
-          - box-shadow: none
-          - border: none
-          - padding: 14px 0 8px
-        grid:
-          - grid-template-areas: '"n schedule"'
-          - grid-template-columns: 1fr auto
-        name:
-          - justify-self: start
-          - font-size: 14px
-          - font-weight: 600
-          - color: var(--primary-text-color)
         custom_fields:
-          schedule:
+          heading: Najbliższy odbiór
+          fractions: |
+            [[[
+              const target = states['sensor.najblizszy_odbior']?.state;
+              const items = [
+                ['sensor.odpady_zmieszane', 'mdi:trash-can', '#000000', 'Zmieszane'],
+                ['sensor.metale_i_tworzywa', 'mdi:recycle', '#f5bd00', 'Plastik'],
+                ['sensor.papier', 'mdi:newspaper-variant-outline', '#1976d2', 'Papier'],
+                ['sensor.bio', 'mdi:leaf', '#388e3c', 'Bio'],
+                ['sensor.szklo', 'mdi:glass-wine', '#00897b', 'Szkło'],
+                ['sensor.popiol', 'mdi:fire', '#795548', 'Popiół'],
+                ['sensor.gabaryty', 'mdi:sofa', '#7b1fa2', 'Gabaryty']
+              ];
+              const found = items.filter(item => {
+                const s = states[item[0]]?.state;
+                return s && s === target;
+              });
+              if (!found.length) return '';
+              return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;">
+                ${found.map(item => `
+                  <span style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-size:11px;color:var(--secondary-text-color);">
+                    <ha-icon icon="${item[1]}" style="--mdc-icon-size:15px;color:${item[2]};"></ha-icon>
+                    ${item[3]}
+                  </span>
+                `).join('')}
+              </div>`;
+            ]]]
+        styles:
+          card:
+            - background: transparent
+            - box-shadow: none
+            - border: none
+            - padding: 2px 2px 6px
+          grid:
+            - grid-template-areas: '"heading s" "fractions fractions"'
+            - grid-template-columns: 1fr auto
+            - grid-template-rows: min-content min-content
+            - row-gap: 5px
+          custom_fields:
+            heading:
+              - justify-self: start
+              - font-size: 15px
+              - font-weight: 600
+              - color: var(--primary-text-color)
+            fractions:
+              - justify-self: start
+              - width: 100%
+          state:
             - justify-self: end
-      tap_action:
-        action: more-info
-      entity: sensor.prezero_waste_upcoming
+            - font-size: 20px
+            - line-height: 1.2
+            - font-weight: 700
+            - color: '#087b36'
+        tap_action:
+          action: more-info
+    - type: conditional
+      conditions:
+        - condition: or
+          conditions:
+            - condition: state
+              entity: sensor.odpady_zmieszane
+              attribute: is_today
+              state: 'true'
+            - condition: state
+              entity: sensor.metale_i_tworzywa
+              attribute: is_today
+              state: 'true'
+            - condition: state
+              entity: sensor.papier
+              attribute: is_today
+              state: 'true'
+            - condition: state
+              entity: sensor.bio
+              attribute: is_today
+              state: 'true'
+            - condition: state
+              entity: sensor.szklo
+              attribute: is_today
+              state: 'true'
+            - condition: state
+              entity: sensor.popiol
+              attribute: is_today
+              state: 'true'
+            - condition: state
+              entity: sensor.gabaryty
+              attribute: is_today
+              state: 'true'
+      card:
+        type: grid
+        columns: 3
+        square: false
+        cards:
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.odpady_zmieszane
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.odpady_zmieszane
+              name: Zmieszane
+              icon: mdi:trash-can
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#000000'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.metale_i_tworzywa
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.metale_i_tworzywa
+              name: Plastik
+              icon: mdi:recycle
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#f5bd00'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.papier
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.papier
+              name: Papier
+              icon: mdi:newspaper-variant-outline
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#1976d2'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.bio
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.bio
+              name: Bio
+              icon: mdi:leaf
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#388e3c'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.szklo
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.szklo
+              name: Szkło
+              icon: mdi:glass-wine
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#00897b'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.popiol
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.popiol
+              name: Popiół
+              icon: mdi:fire
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#795548'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: sensor.gabaryty
+                attribute: is_today
+                state: 'true'
+            card:
+              type: custom:button-card
+              entity: sensor.gabaryty
+              name: Gabaryty
+              icon: mdi:sofa
+              show_icon: true
+              show_name: true
+              show_state: false
+              styles:
+                card:
+                  - height: 58px
+                  - border-radius: 12px
+                  - padding: 6px 4px
+                  - box-shadow: none
+                  - border: none
+                  - background: '#7b1fa2'
+                grid:
+                  - grid-template-areas: '"i" "n"'
+                  - grid-template-rows: 25px min-content
+                  - grid-template-columns: 1fr
+                icon:
+                  - width: 23px
+                  - color: white
+                name:
+                  - color: white
+                  - font-size: 11px
+                  - font-weight: 600
+                  - justify-self: center
+              tap_action:
+                action: more-info
