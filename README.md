@@ -28,3 +28,7 @@ Przykładowy widok znajduje się w `dashboard/prezero_waste.yaml`. Wymaga:
 
 ## Ważne o pliku DOCX
 Układy harmonogramów DOCX potrafią się zmieniać (scalone komórki, puste komórki, kilka tabel). Parser próbuje wykrywać tabelę miesiącami i rejonami, a w razie niejednoznaczności zachowuje ostatni poprawny harmonogram. Repozytorium zawiera parser ogólny; przed publikacją produkcyjną należy porównać wynik z aktualnym plikiem dostawcy.
+
+
+## Dashboard — wzór zgodny z podglądem
+Plik `dashboard/prezero_waste_card.yaml` jest pojedynczą kartą Lovelace do wklejenia w edytorze **Karta ręczna**. Odtwarza kompaktowy układ: nagłówek ze statusem „Aktywny”, datę najbliższego odbioru, trzy kafle (Zmieszane/Plastik/Papier), wiersz „Kolejny odbiór” z linkiem do szczegółów oraz zielony przycisk odświeżania na dole. Wymaga Button Card i card-mod. Nie wymaga Browser Mod.

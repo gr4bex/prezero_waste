@@ -1,0 +1,256 @@
+type: custom:mod-card
+card_mod:
+  style: |
+    ha-card {
+      border: 1px solid var(--divider-color);
+      border-radius: 22px;
+      padding: 12px;
+      background: var(--ha-card-background, var(--card-background-color));
+      box-shadow: none;
+    }
+card:
+  type: vertical-stack
+  cards:
+    - type: custom:button-card
+      name: Odpady – Tarczyn
+      label: Rejon 3 · Harmonogram odbioru
+      show_label: true
+      show_icon: false
+      show_state: false
+      custom_fields:
+        status: |
+          [[[
+            return `<span style="
+              display:inline-block;
+              padding:4px 10px;
+              border-radius:14px;
+              background:rgba(0,170,90,.14);
+              color:#00a85a;
+              font-size:11px;
+              font-weight:600;">Aktywny</span>`;
+          ]]]
+      styles:
+        card:
+          - background: transparent
+          - box-shadow: none
+          - border: none
+          - padding: 2px 0 16px
+        grid:
+          - grid-template-areas: '"n status" "l l"'
+          - grid-template-columns: 1fr auto
+          - grid-template-rows: min-content min-content
+        name:
+          - justify-self: start
+          - font-size: 16px
+          - font-weight: 500
+          - color: var(--primary-text-color)
+        label:
+          - justify-self: start
+          - font-size: 12px
+          - color: var(--secondary-text-color)
+          - padding-top: 10px
+        custom_fields:
+          status:
+            - justify-self: end
+            - align-self: start
+      tap_action:
+        action: none
+
+    - type: custom:mod-card
+      card_mod:
+        style: |
+          ha-card {
+            border: 0;
+            border-top: 1px solid var(--divider-color);
+            border-radius: 0;
+            box-shadow: none;
+            background: transparent;
+            margin: 0 0 14px;
+          }
+      card:
+        type: vertical-stack
+        cards:
+          - type: custom:button-card
+            name: Najbliższy odbiór
+            show_icon: false
+            show_state: false
+            styles:
+              card:
+                - background: transparent
+                - box-shadow: none
+                - border: none
+                - padding: 10px 0 0
+              name:
+                - justify-self: start
+                - font-size: 16px
+                - font-weight: 600
+                - color: var(--primary-text-color)
+            tap_action:
+              action: none
+          - type: custom:button-card
+            entity: sensor.prezero_waste_next_pickup
+            show_name: false
+            show_icon: false
+            show_state: true
+            state_display: >
+              [[[
+                const s = entity?.state;
+                if (!s || ['unknown','unavailable','Brak przyszłych terminów'].includes(s)) return 'Brak danych';
+                const d = new Date(s + 'T12:00:00');
+                return d.toLocaleDateString('pl-PL', {day:'numeric', month:'long'});
+              ]]]
+            styles:
+              card:
+                - background: transparent
+                - box-shadow: none
+                - border: none
+                - padding: 8px 0 12px
+              state:
+                - justify-self: start
+                - font-size: 24px
+                - line-height: 1.2
+                - font-weight: 700
+                - color: "#087b36"
+            tap_action:
+              action: more-info
+
+    - type: grid
+      columns: 3
+      square: false
+      cards:
+        - type: custom:button-card
+          entity: sensor.prezero_waste_mixed
+          name: Zmieszane
+          icon: mdi:trash-can-outline
+          show_state: false
+          styles: &bin
+            card:
+              - height: 60px
+              - border-radius: 13px
+              - padding: 8px 4px
+              - box-shadow: none
+              - border: none
+            grid:
+              - grid-template-areas: '"i" "n"'
+              - grid-template-rows: 27px min-content
+              - grid-template-columns: 1fr
+            icon:
+              - width: 23px
+              - color: white
+            name:
+              - color: white
+              - font-size: 11px
+              - font-weight: 600
+          state:
+            - operator: template
+              value: '[[[ return entity?.attributes?.is_today === true; ]]]'
+              styles:
+                card:
+                  - outline: 3px solid "#00b85a"
+                  - animation: pulse 1.4s infinite
+            - operator: template
+              value: '[[[ return entity?.attributes?.is_tomorrow === true; ]]]'
+              styles:
+                card:
+                  - outline: 3px solid "#ff9d32"
+          card_mod:
+            style: |
+              @keyframes pulse {
+                0%, 100% { box-shadow: 0 0 4px 2px #00b85a; }
+                50% { box-shadow: 0 0 14px 4px #00b85a; }
+              }
+          tap_action:
+            action: more-info
+
+        - type: custom:button-card
+          entity: sensor.prezero_waste_plastic
+          name: Plastik
+          icon: mdi:recycle
+          show_state: false
+          styles:
+            <<: *bin
+            card:
+              - height: 60px
+              - border-radius: 13px
+              - padding: 8px 4px
+              - box-shadow: none
+              - border: none
+              - background: "#f5bd00"
+          tap_action:
+            action: more-info
+
+        - type: custom:button-card
+          entity: sensor.prezero_waste_paper
+          name: Papier
+          icon: mdi:newspaper-variant-outline
+          show_state: false
+          styles:
+            <<: *bin
+            card:
+              - height: 60px
+              - border-radius: 13px
+              - padding: 8px 4px
+              - box-shadow: none
+              - border: none
+              - background: "#1976d2"
+          tap_action:
+            action: more-info
+
+    - type: custom:button-card
+      name: Kolejny odbiór
+      show_icon: false
+      show_state: false
+      custom_fields:
+        schedule: |
+          [[[
+            return `<span style="font-size:11px;color:var(--secondary-text-color)">Sprawdź harmonogram →</span>`;
+          ]]]
+      styles:
+        card:
+          - background: transparent
+          - box-shadow: none
+          - border: none
+          - padding: 14px 0 8px
+        grid:
+          - grid-template-areas: '"n schedule"'
+          - grid-template-columns: 1fr auto
+        name:
+          - justify-self: start
+          - font-size: 14px
+          - font-weight: 600
+          - color: var(--primary-text-color)
+        custom_fields:
+          schedule:
+            - justify-self: end
+      tap_action:
+        action: more-info
+      entity: sensor.prezero_waste_upcoming
+
+    - type: custom:button-card
+      name: Odśwież harmonogram
+      icon: mdi:refresh
+      show_state: false
+      styles:
+        card:
+          - height: 50px
+          - border-radius: 28px
+          - border: none
+          - box-shadow: none
+          - background: "#00a653"
+          - color: white
+          - padding: 8px 16px
+        grid:
+          - grid-template-areas: '"i n"'
+          - grid-template-columns: 24px 1fr
+        icon:
+          - color: white
+          - width: 16px
+        name:
+          - color: white
+          - font-size: 14px
+          - font-weight: 700
+      tap_action:
+        action: call-service
+        service: button.press
+        target:
+          entity_id: button.prezero_waste_refresh

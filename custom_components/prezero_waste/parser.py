@@ -1,99 +1,99 @@
-"""Parser for the tabular PreZero Tarczyn DOCX calendar."""
+"""Parser for the official PreZero Tarczyn 2026 DOCX table."""
 from datetime import date
 from io import BytesIO
 import re
 from docx import Document
 
-MONTH_COLUMNS = {
-    "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6,
-    "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12,
-}
-FRACTIONS = {
-    "zmieszane": "mixed",
-    "tworzywa sztuczne/metale": "plastic",
-    "papier": "paper",
-    "szkło": "glass",
-    "szklo": "glass",
-    "bio": "bio",
-    "odpady wielkogabarytowe i elektroodpady": "bulky",
-    "popiół": "ash",
-    "popiol": "ash",
-}
+MONTH_COLUMNS = {"I":1,"II":2,"III":3,"IV":4,"V":5,"VI":6,
+                 "VII":7,"VIII":8,"IX":9,"X":10,"XI":11,"XII":12}
 
-def _norm(value):
-    return re.sub(r"\s+", " ", (value or "").replace("\xa0", " ")).strip().lower()
+def _norm(s):
+    return re.sub(r"\s+", " ", (s or "").replace("\xa0", " ")).strip().lower()
 
-def _year_from_document(doc):
+def _year(doc):
     for table in doc.tables:
         for row in table.rows[:2]:
             for cell in row.cells:
-                match = re.search(r"\b(20\d{2})\b", cell.text)
-                if match:
-                    return int(match.group(1))
-    for paragraph in doc.paragraphs:
-        match = re.search(r"\b(20\d{2})\b", paragraph.text)
-        if match:
-            return int(match.group(1))
-    return date.today().year
+                m = re.search(r"\b(20\d{2})\b", cell.text)
+                if m:
+                    return int(m.group(1))
+    for p in doc.paragraphs:
+        m = re.search(r"\b(20\d{2})\b", p.text)
+        if m:
+            return int(m.group(1))
+    raise ValueError("Nie udało się odczytać roku harmonogramu")
 
-def _fraction_key(label):
-    label = _norm(label)
-    # Longest labels first, so "odpady wielkogabarytowe..." is not misclassified.
-    for source, key in sorted(FRACTIONS.items(), key=lambda item: len(item[0]), reverse=True):
-        if source in label:
-            return key
+def _fraction(label):
+    s = _norm(label)
+    if "wielkogabarytowe" in s or "elektroodpady" in s:
+        return "bulky"
+    if "zmieszane" in s:
+        return "mixed"
+    if "tworzywa sztuczne" in s or "metale" in s:
+        return "plastic"
+    if "papier" in s:
+        return "paper"
+    if "szkło" in s or "szklo" in s:
+        return "glass"
+    if "bio" in s:
+        return "bio"
+    if "popiół" in s or "popiol" in s:
+        return "ash"
     return None
 
 def parse_docx(content: bytes, region: int) -> dict:
     doc = Document(BytesIO(content))
-    year = _year_from_document(doc)
+    year = _year(doc)
     events = {}
+    found_region = False
+    found_fraction_rows = set()
 
     for table in doc.tables:
         if len(table.rows) < 3:
             continue
-
-        # In this PreZero table: col 0 = region, col 1 = locality,
-        # col 2 = waste type, cols 3..14 = months I..XII.
+        # The official PreZero table uses month labels in row 1, columns 3..14.
         header = [_norm(c.text).upper() for c in table.rows[1].cells]
-        month_map = {}
-        for col_idx, header_value in enumerate(header):
-            if header_value in MONTH_COLUMNS:
-                month_map[col_idx] = MONTH_COLUMNS[header_value]
-        if len(month_map) < 10:
+        month_map = {i: MONTH_COLUMNS[v] for i, v in enumerate(header) if v in MONTH_COLUMNS}
+        if len(month_map) != 12:
             continue
 
         for row in table.rows[2:]:
             cells = [c.text for c in row.cells]
             if len(cells) < 15:
                 continue
-            region_text = _norm(cells[0])
-            region_match = re.search(r"\brejon\s*(\d+)\b", region_text)
+            region_match = re.search(r"\brejon\s*(\d+)\b", _norm(cells[0]))
             if not region_match or int(region_match.group(1)) != int(region):
                 continue
-
-            fraction = _fraction_key(cells[2])
-            if not fraction:
+            found_region = True
+            frac = _fraction(cells[2])
+            if not frac:
                 continue
+            found_fraction_rows.add(frac)
 
-            for col_idx, month in month_map.items():
-                if col_idx >= len(cells):
+            for col, month in month_map.items():
+                if col >= len(cells):
                     continue
-                # Cell values contain only day numbers, comma separated, or '-'.
-                days = [int(x) for x in re.findall(r"(?<!\d)(\d{1,2})(?!\d)", cells[col_idx])]
-                for day in days:
+                cell_value = _norm(cells[col])
+                if not cell_value or cell_value in {"-", "–", "—"}:
+                    continue
+                # Extract every day; values may be "1, 15, 29" or "1,15,29".
+                for token in re.findall(r"(?<!\d)(\d{1,2})(?!\d)", cell_value):
+                    day = int(token)
                     try:
-                        pickup = date(year, month, day)
+                        dt = date(year, month, day)
                     except ValueError:
                         continue
-                    key = (pickup.isoformat(), fraction)
-                    events[key] = {
-                        "date": pickup.isoformat(),
-                        "fraction": fraction,
+                    events[(dt.isoformat(), frac)] = {
+                        "date": dt.isoformat(), "fraction": frac
                     }
 
+    if not found_region:
+        raise ValueError(f"Nie znaleziono rejonu {region} w tabeli DOCX")
+    if not events:
+        raise ValueError(f"Rejon {region} znaleziony, ale nie odczytano terminów")
     return {
         "region": int(region),
         "year": year,
-        "events": sorted(events.values(), key=lambda item: (item["date"], item["fraction"])),
+        "fractions_found": sorted(found_fraction_rows),
+        "events": sorted(events.values(), key=lambda e: (e["date"], e["fraction"])),
     }
