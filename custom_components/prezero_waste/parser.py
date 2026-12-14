@@ -1,79 +1,99 @@
-"""Best-effort parser for PreZero DOCX calendar tables."""
+"""Parser for the tabular PreZero Tarczyn DOCX calendar."""
 from datetime import date
 from io import BytesIO
 import re
 from docx import Document
 
-MONTHS = {
-    "styczeń":1,"stycznia":1,"lut y":2,"luty":2,"lutego":2,"marzec":3,"marca":3,
-    "kwiecień":4,"kwietnia":4,"maj":5,"maja":5,"czerwiec":6,"czerwca":6,
-    "lipiec":7,"lipca":7,"sierpień":8,"sierpnia":8,"wrzesień":9,"września":9,
-    "październik":10,"października":10,"listopad":11,"listopada":11,"grudzień":12,"grudnia":12
+MONTH_COLUMNS = {
+    "I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6,
+    "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12,
 }
 FRACTIONS = {
-    "zmieszane":"mixed","niesegregowane":"mixed","plastik":"plastic","metale i tworzywa":"plastic",
-    "tworzywa":"plastic","papier":"paper","szkło":"glass","szklo":"glass","bio":"bio",
-    "popiół":"ash","popiol":"ash","gabaryty":"bulky","wielkogabarytowe":"bulky"
+    "zmieszane": "mixed",
+    "tworzywa sztuczne/metale": "plastic",
+    "papier": "paper",
+    "szkło": "glass",
+    "szklo": "glass",
+    "bio": "bio",
+    "odpady wielkogabarytowe i elektroodpady": "bulky",
+    "popiół": "ash",
+    "popiol": "ash",
 }
-def _norm(s):
-    return re.sub(r"\s+", " ", (s or "").replace("\xa0"," ")).strip().lower()
 
-def _cells_text(row):
-    # DOCX merged cells can repeat the same underlying text; deduplicate adjacent repeats.
-    out, prev = [], None
-    for cell in row.cells:
-        value = _norm(cell.text)
-        if value and value != prev:
-            out.append(value)
-        prev = value
-    return out
+def _norm(value):
+    return re.sub(r"\s+", " ", (value or "").replace("\xa0", " ")).strip().lower()
 
-def _find_year(text):
-    m = re.search(r"\b(20\d{2})\b", text)
-    return int(m.group(1)) if m else date.today().year
+def _year_from_document(doc):
+    for table in doc.tables:
+        for row in table.rows[:2]:
+            for cell in row.cells:
+                match = re.search(r"\b(20\d{2})\b", cell.text)
+                if match:
+                    return int(match.group(1))
+    for paragraph in doc.paragraphs:
+        match = re.search(r"\b(20\d{2})\b", paragraph.text)
+        if match:
+            return int(match.group(1))
+    return date.today().year
+
+def _fraction_key(label):
+    label = _norm(label)
+    # Longest labels first, so "odpady wielkogabarytowe..." is not misclassified.
+    for source, key in sorted(FRACTIONS.items(), key=lambda item: len(item[0]), reverse=True):
+        if source in label:
+            return key
+    return None
 
 def parse_docx(content: bytes, region: int) -> dict:
     doc = Document(BytesIO(content))
-    full_text = "\n".join(p.text for p in doc.paragraphs) + "\n" + "\n".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
-    year = _find_year(full_text)
-    events = []
+    year = _year_from_document(doc)
+    events = {}
+
     for table in doc.tables:
-        rows = [[_norm(c.text) for c in row.cells] for row in table.rows]
-        # Find a region-labelled row/cell; tolerate "Rejon 3", "3", and merged cells.
-        active_region = False
-        for ri, row in enumerate(rows):
-            joined = " | ".join(x for x in row if x)
-            if re.search(rf"\brejon\s*{region}\b", joined, re.I) or any(x == str(region) for x in row):
-                active_region = True
-            elif re.search(r"\brejon\s*\d+\b", joined, re.I):
-                active_region = False
-            if not active_region:
+        if len(table.rows) < 3:
+            continue
+
+        # In this PreZero table: col 0 = region, col 1 = locality,
+        # col 2 = waste type, cols 3..14 = months I..XII.
+        header = [_norm(c.text).upper() for c in table.rows[1].cells]
+        month_map = {}
+        for col_idx, header_value in enumerate(header):
+            if header_value in MONTH_COLUMNS:
+                month_map[col_idx] = MONTH_COLUMNS[header_value]
+        if len(month_map) < 10:
+            continue
+
+        for row in table.rows[2:]:
+            cells = [c.text for c in row.cells]
+            if len(cells) < 15:
                 continue
-            cells = _cells_text(table.rows[ri])
-            if not cells:
+            region_text = _norm(cells[0])
+            region_match = re.search(r"\brejon\s*(\d+)\b", region_text)
+            if not region_match or int(region_match.group(1)) != int(region):
                 continue
-            rowtext = " ".join(cells)
-            frac = next((v for k,v in FRACTIONS.items() if k in rowtext), None)
-            if not frac:
+
+            fraction = _fraction_key(cells[2])
+            if not fraction:
                 continue
-            # Extract explicit dates, then day numbers associated with month headings.
-            dates = []
-            for match in re.finditer(r"\b(\d{1,2})[./-](\d{1,2})(?:[./-](20\d{2}))?\b", rowtext):
-                d, m, y = int(match.group(1)), int(match.group(2)), int(match.group(3) or year)
-                try: dates.append(date(y,m,d))
-                except ValueError: pass
-            if not dates:
-                nums = [int(x) for x in re.findall(r"(?<!\d)(\d{1,2})(?!\d)", rowtext)]
-                # Month/day grids are ambiguous without header alignment; only accept valid day values
-                # when month names are present in the same row.
-                for cell in cells:
-                    for mn, month in MONTHS.items():
-                        if mn in cell:
-                            for n in nums:
-                                try: dates.append(date(year, month, n))
-                                except ValueError: pass
-            for dt in set(dates):
-                events.append({"date": dt.isoformat(), "fraction": frac})
-    # Fallback: inspect all text rows if region marker is absent but table has a row explicitly naming it.
-    unique = {(e["date"], e["fraction"]):e for e in events}
-    return {"region": region, "year": year, "events": sorted(unique.values(), key=lambda e:(e["date"],e["fraction"]))}
+
+            for col_idx, month in month_map.items():
+                if col_idx >= len(cells):
+                    continue
+                # Cell values contain only day numbers, comma separated, or '-'.
+                days = [int(x) for x in re.findall(r"(?<!\d)(\d{1,2})(?!\d)", cells[col_idx])]
+                for day in days:
+                    try:
+                        pickup = date(year, month, day)
+                    except ValueError:
+                        continue
+                    key = (pickup.isoformat(), fraction)
+                    events[key] = {
+                        "date": pickup.isoformat(),
+                        "fraction": fraction,
+                    }
+
+    return {
+        "region": int(region),
+        "year": year,
+        "events": sorted(events.values(), key=lambda item: (item["date"], item["fraction"])),
+    }
